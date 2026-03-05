@@ -1,0 +1,2530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumina — Photo Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0f;
+    --panel: #131316;
+    --panel2: #1a1a1f;
+    --border: #2a2a32;
+    --accent: #e8c547;
+    --accent2: #7c6bff;
+    --text: #e8e8ec;
+    --muted: #666672;
+    --subtle: #3a3a45;
+    --danger: #ff5f5f;
+    --green: #4ecb8d;
+    --panel-w: 280px;
+    --header-h: 52px;
+  }
+
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; }
+
+  /* HEADER */
+  header {
+    height: var(--header-h);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0;
+    padding: 0 16px;
+    position: relative; z-index: 100;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; color: var(--accent); letter-spacing: -0.5px; margin-right: 32px; }
+  .logo span { color: var(--text); }
+  .header-btn {
+    height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 11px;
+    cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px;
+  }
+  .header-btn:hover { background: var(--panel2); color: var(--text); border-color: var(--subtle); }
+  .header-btn.primary { background: var(--accent); color: #0d0d0f; border-color: var(--accent); font-weight: 500; }
+  .header-btn.primary:hover { background: #f0d060; }
+  .header-spacer { flex: 1; }
+  .header-actions { display: flex; gap: 8px; }
+
+  /* LAYOUT */
+  .app { display: flex; height: calc(100vh - var(--header-h)); }
+
+  /* CANVAS AREA */
+  .canvas-area {
+    flex: 1; display: flex; flex-direction: column; background: #080809; overflow: hidden; position: relative;
+  }
+  .canvas-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative;
+  }
+  #preview-canvas {
+    max-width: 100%; max-height: 100%; object-fit: contain;
+    display: block; border-radius: 2px;
+    box-shadow: 0 0 80px rgba(0,0,0,0.8);
+  }
+  .canvas-placeholder {
+    display: flex; flex-direction: column; align-items: center; gap: 20px;
+    color: var(--muted); user-select: none;
+  }
+  .upload-zone {
+    border: 2px dashed var(--subtle); border-radius: 16px; padding: 60px 80px;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    cursor: pointer; transition: all 0.2s; text-align: center;
+  }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: rgba(232,197,71,0.04); }
+  .upload-icon {
+    width: 64px; height: 64px; border-radius: 50%; background: var(--panel2);
+    display: flex; align-items: center; justify-content: center; font-size: 28px;
+  }
+  .upload-zone h2 { font-family: 'Syne', sans-serif; font-size: 20px; color: var(--text); }
+  .upload-zone p { font-size: 12px; color: var(--muted); }
+  #file-input { display: none; }
+
+  /* BOTTOM TOOLBAR */
+  .bottom-bar {
+    height: 44px; background: var(--panel); border-top: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; gap: 4px;
+  }
+  .tool-btn {
+    height: 30px; padding: 0 10px; border-radius: 5px; border: none;
+    background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px; font-family: 'DM Mono', monospace; font-size: 11px;
+  }
+  .tool-btn:hover { background: var(--panel2); color: var(--text); }
+  .tool-btn.active { background: var(--panel2); color: var(--accent); }
+  .tool-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  .zoom-label { font-size: 11px; color: var(--muted); margin-left: auto; }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    width: var(--panel-w); background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; min-height: 0;
+  }
+
+  /* PANEL TABS */
+  .panel-tabs {
+    display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .panel-tab {
+    flex: 1; padding: 12px 0; text-align: center; font-size: 10px; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted); cursor: pointer; transition: all 0.15s;
+    border-bottom: 2px solid transparent;
+  }
+  .panel-tab:hover { color: var(--text); }
+  .panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* SCROLLABLE PANEL BODY */
+  .panel-body {
+    flex: 1; overflow-y: scroll; overflow-x: hidden; padding: 0; min-height: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--subtle); border-radius: 2px; }
+
+  /* SECTIONS */
+  .section { border-bottom: 1px solid var(--border); }
+  .section-header {
+    padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; user-select: none; transition: background 0.15s;
+  }
+  .section-header:hover { background: var(--panel2); }
+  .section-title { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text); }
+  .section-arrow { font-size: 10px; color: var(--muted); transition: transform 0.2s; }
+  .section-arrow.open { transform: rotate(90deg); }
+  .section-body { padding: 8px 16px 16px; display: none; }
+  .section-body.open { display: block; }
+
+  /* SLIDERS */
+  .slider-row { margin-bottom: 10px; }
+  .slider-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .slider-name { font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
+  .slider-name:hover { color: var(--text); text-decoration: underline dotted; }
+  .slider-nudge {
+    display: flex; align-items: center; gap: 3px;
+  }
+  .nudge-btn {
+    width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); font-size: 13px; line-height: 1;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.12s; flex-shrink: 0; user-select: none; padding: 0;
+    font-family: 'DM Mono', monospace;
+  }
+  .nudge-btn:hover { background: var(--subtle); color: var(--text); border-color: var(--subtle); }
+  .nudge-btn:active { background: var(--accent); color: #0d0d0f; border-color: var(--accent); transform: scale(0.9); }
+  .slider-value {
+    font-size: 11px; color: var(--accent); min-width: 36px; text-align: right;
+    background: var(--panel2); padding: 2px 6px; border-radius: 3px; cursor: text;
+    border: 1px solid transparent; transition: border-color 0.15s;
+  }
+  .slider-value:hover { border-color: var(--subtle); }
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 3px; border-radius: 2px;
+    background: var(--subtle); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--panel); box-shadow: 0 0 6px rgba(232,197,71,0.4);
+    transition: transform 0.1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  input[type=range].blue::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 6px rgba(124,107,255,0.4); }
+  input[type=range].green::-webkit-slider-thumb { background: var(--green); box-shadow: 0 0 6px rgba(78,203,141,0.4); }
+  input[type=range].red::-webkit-slider-thumb { background: var(--danger); box-shadow: 0 0 6px rgba(255,95,95,0.4); }
+
+  /* HISTOGRAM */
+  #histogram-canvas { width: 100%; height: 80px; border-radius: 6px; background: #0d0d0f; display: block; }
+
+  /* COLOR MIXER GRID */
+  .hsl-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+  .hsl-channel {
+    background: var(--panel2); border-radius: 4px; padding: 6px 8px; text-align: center; cursor: pointer;
+    border: 1px solid transparent; transition: all 0.15s; font-size: 10px; color: var(--muted);
+  }
+  .hsl-channel:hover { border-color: var(--subtle); }
+  .hsl-channel.active { border-color: var(--accent); color: var(--accent); }
+  .hsl-dot { width: 12px; height: 12px; border-radius: 50%; margin: 0 auto 4px; }
+
+  /* TONE CURVE */
+  #curve-canvas {
+    width: 100%; aspect-ratio: 1; border-radius: 6px; background: #0a0a0c; display: block; cursor: crosshair;
+    border: 1px solid var(--border);
+  }
+  .curve-btns { display: flex; gap: 4px; margin-top: 6px; }
+  .curve-btn {
+    flex: 1; padding: 5px 0; border-radius: 4px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; transition: all 0.15s;
+    font-family: 'DM Mono', monospace;
+  }
+  .curve-btn:hover { background: var(--panel2); color: var(--text); }
+  .curve-btn.active { background: var(--panel2); color: var(--accent); border-color: var(--accent); }
+
+  /* COLOR GRADING WHEELS */
+  .wheels-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .wheel-wrap { text-align: center; }
+  .wheel-label { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .color-wheel { width: 100%; aspect-ratio: 1; border-radius: 50%; cursor: crosshair; position: relative; display: block; }
+
+  /* TOGGLE SWITCH */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .toggle-label { font-size: 11px; color: var(--muted); }
+  .toggle { position: relative; width: 32px; height: 18px; }
+  .toggle input { display: none; }
+  .toggle-slider {
+    position: absolute; inset: 0; background: var(--subtle); border-radius: 9px; cursor: pointer; transition: 0.2s;
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--muted); top: 3px; left: 3px; transition: 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(14px); background: #0d0d0f; }
+
+  /* SELECT */
+  .styled-select {
+    width: 100%; padding: 7px 10px; background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 5px; font-family: 'DM Mono', monospace; font-size: 11px;
+    cursor: pointer; outline: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666672'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    margin-bottom: 10px;
+  }
+  .styled-select:hover { border-color: var(--subtle); }
+
+  /* PRESET GRID */
+  .presets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .preset-item {
+    border-radius: 6px; overflow: hidden; cursor: pointer; border: 2px solid transparent;
+    transition: all 0.15s; background: var(--panel2);
+  }
+  .preset-item:hover { border-color: var(--subtle); }
+  .preset-item.active { border-color: var(--accent); }
+  .preset-thumb { height: 60px; background: var(--subtle); position: relative; overflow: hidden; }
+  .preset-thumb canvas { width: 100%; height: 100%; object-fit: cover; }
+  .preset-name { padding: 5px 8px; font-size: 10px; color: var(--muted); }
+
+  /* VIGNETTE PREVIEW */
+  .vignette-preview {
+    width: 100%; height: 80px; border-radius: 6px; background: #111; margin-bottom: 10px;
+    position: relative; overflow: hidden;
+  }
+  .vignette-inner { position: absolute; inset: 0; }
+
+  /* CROP TOOLS */
+  .crop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .crop-btn {
+    padding: 8px 0; border-radius: 5px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); font-size: 10px; cursor: pointer;
+    transition: all 0.15s; font-family: 'DM Mono', monospace; text-align: center;
+  }
+  .crop-btn:hover { border-color: var(--subtle); color: var(--text); }
+  .crop-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(232,197,71,0.06); }
+
+  /* HISTORY */
+  .history-item {
+    padding: 8px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    border-radius: 5px; transition: background 0.15s; margin-bottom: 2px;
+  }
+  .history-item:hover { background: var(--panel2); }
+  .history-item.current { background: rgba(232,197,71,0.06); }
+  .history-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--subtle); flex-shrink: 0; }
+  .history-item.current .history-dot { background: var(--accent); }
+  .history-name { font-size: 11px; color: var(--muted); }
+  .history-item.current .history-name { color: var(--text); }
+
+  /* LEFT PANEL - NAVIGATOR + HISTOGRAM */
+  .nav-section { padding: 12px; }
+  .nav-preview {
+    width: 100%; aspect-ratio: 4/3; border-radius: 6px; background: #0a0a0c;
+    overflow: hidden; position: relative; border: 1px solid var(--border); margin-bottom: 10px;
+  }
+  #nav-canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .nav-zoom-row { display: flex; align-items: center; gap: 8px; }
+  .nav-zoom-btn {
+    width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .nav-zoom-btn:hover { border-color: var(--subtle); background: var(--subtle); }
+  .nav-zoom-val { font-size: 11px; color: var(--muted); flex: 1; text-align: center; }
+
+  /* FILM STRIP */
+  .filmstrip {
+    height: 110px; background: #060608; border-top: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    overflow-x: auto; overflow-y: hidden; flex-shrink: 0;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+  }
+  .filmstrip::-webkit-scrollbar { height: 3px; }
+  .filmstrip::-webkit-scrollbar-thumb { background: var(--subtle); border-radius: 2px; }
+  .film-item {
+    width: 80px; height: 80px; border-radius: 6px; border: 2px solid transparent;
+    cursor: pointer; overflow: hidden; flex-shrink: 0; background: var(--panel2);
+    transition: border-color 0.15s; scroll-snap-align: start; position: relative;
+  }
+  .film-item canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .film-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .film-item-name {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.7));
+    font-size: 8px; color: rgba(255,255,255,0.7); padding: 3px 4px 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .film-add {
+    width: 80px; height: 80px; border-radius: 6px; border: 2px dashed var(--subtle);
+    cursor: pointer; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; font-size: 28px; color: var(--muted); flex-shrink: 0;
+    transition: all 0.15s; gap: 4px; scroll-snap-align: start;
+  }
+  .film-add span { font-size: 9px; letter-spacing: 0.5px; color: var(--muted); }
+  .film-add:hover, .film-add:active { border-color: var(--accent); color: var(--accent); }
+  .film-add:hover span, .film-add:active span { color: var(--accent); }
+
+  /* OVERLAY MESSAGES */
+  .toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+    background: var(--panel2); border: 1px solid var(--border); padding: 10px 20px;
+    border-radius: 8px; font-size: 12px; color: var(--text); z-index: 999;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  /* COMPARE SLIDER */
+  .compare-btn.active { color: var(--accent); }
+
+  /* MISC */
+  .reset-btn {
+    width: 100%; padding: 6px; border-radius: 5px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-size: 10px; cursor: pointer;
+    font-family: 'DM Mono', monospace; transition: all 0.15s; letter-spacing: 0.5px; margin-top: 4px;
+  }
+  .reset-btn:hover { background: var(--panel2); color: var(--danger); border-color: var(--danger); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini-btn {
+    padding: 7px 0; border-radius: 5px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); font-size: 10px; cursor: pointer;
+    font-family: 'DM Mono', monospace; text-align: center; transition: all 0.15s;
+  }
+  .mini-btn:hover { color: var(--text); border-color: var(--subtle); }
+
+  .separator { height: 1px; background: var(--border); margin: 8px 0; }
+
+  .label-small { font-size: 10px; color: var(--muted); margin-bottom: 6px; display: block; }
+
+  /* Loading */
+  .loading-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.5); display: flex;
+    align-items: center; justify-content: center; z-index: 50; display: none;
+  }
+  .spinner {
+    width: 40px; height: 40px; border: 3px solid var(--subtle); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Export modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: none;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 24px; width: 340px; max-width: 90vw;
+  }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 20px; }
+  .modal-row { margin-bottom: 14px; }
+  .modal-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: block; }
+  .modal-input {
+    width: 100%; padding: 8px 10px; background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 5px; font-family: 'DM Mono', monospace; font-size: 12px; outline: none;
+  }
+  .modal-input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .modal-actions button { flex: 1; }
+
+  /* KEYBOARD SHORTCUTS OVERLAY */
+  .shortcuts-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 300;
+    display: none; align-items: center; justify-content: center;
+    backdrop-filter: blur(6px);
+  }
+  .shortcuts-overlay.open { display: flex; }
+  .shortcuts-panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px 32px; width: 560px; max-width: 95vw; max-height: 85vh; overflow-y: auto;
+  }
+  .shortcuts-panel::-webkit-scrollbar { width: 4px; }
+  .shortcuts-panel::-webkit-scrollbar-thumb { background: var(--subtle); border-radius: 2px; }
+  .shortcuts-title {
+    font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800;
+    color: var(--text); margin-bottom: 4px;
+  }
+  .shortcuts-sub { font-size: 11px; color: var(--muted); margin-bottom: 24px; }
+  .shortcuts-group { margin-bottom: 20px; }
+  .shortcuts-group-title {
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 10px; font-weight: 600;
+  }
+  .shortcut-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 0; border-bottom: 1px solid var(--border);
+  }
+  .shortcut-row:last-child { border-bottom: none; }
+  .shortcut-desc { font-size: 12px; color: var(--muted); }
+  .shortcut-keys { display: flex; gap: 4px; }
+  .kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 3px 8px; background: var(--panel2); border: 1px solid var(--subtle);
+    border-radius: 4px; font-size: 11px; color: var(--text); min-width: 28px;
+    box-shadow: 0 2px 0 var(--border); font-family: 'DM Mono', monospace;
+  }
+
+  /* WATERMARK BUTTON STATES */
+  .header-btn.watermark-on { background: rgba(232,197,71,0.12); color: var(--accent); border-color: var(--accent); }
+
+  /* AUTO ENHANCE FLASH */
+  @keyframes enhanceFlash {
+    0% { opacity: 1; }
+    50% { opacity: 0.4; }
+    100% { opacity: 1; }
+  }
+  .enhancing { animation: enhanceFlash 0.4s ease; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Lumin<span>a</span></div>
+  <button class="header-btn" onclick="document.getElementById('file-input').click()">📂 Open</button>
+  <input type="file" id="file-input" accept="image/*" multiple onchange="loadFiles(event)">
+  <div class="header-spacer"></div>
+  <div class="header-actions">
+    <button class="header-btn" onclick="autoEnhance()" id="auto-btn" title="Auto Enhance (A)">✦ Auto</button>
+    <button class="header-btn" onclick="toggleWatermark()" id="watermark-btn" title="Toggle JD Watermark (W)">◈ JD</button>
+    <button class="header-btn" onclick="resetAll()">↺ Reset All</button>
+    <button class="header-btn" onclick="toggleCompare()" id="compare-btn">⇄ Compare</button>
+    <button class="header-btn" onclick="openShortcuts()" title="Keyboard Shortcuts (?)">? Help</button>
+    <button class="header-btn primary" onclick="openExportModal()">↓ Export</button>
+  </div>
+</header>
+
+<!-- MAIN APP -->
+<div class="app">
+
+  <!-- CANVAS -->
+  <div class="canvas-area">
+    <div class="canvas-wrap" id="canvas-wrap"
+         ondragover="event.preventDefault(); document.querySelector('.upload-zone').classList.add('drag-over')"
+         ondragleave="document.querySelector('.upload-zone').classList.remove('drag-over')"
+         ondrop="handleDrop(event)">
+
+      <div class="canvas-placeholder" id="canvas-placeholder">
+        <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+          <div class="upload-icon">📷</div>
+          <h2>Drop your photo here</h2>
+          <p>or click to browse • supports JPG, PNG, WEBP, RAW</p>
+        </div>
+      </div>
+
+      <canvas id="preview-canvas" style="display:none;"></canvas>
+      <div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+    </div>
+
+    <!-- BOTTOM BAR -->
+    <div class="bottom-bar">
+      <button class="tool-btn active" id="tool-select" onclick="setTool('select')">✦ Select</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" id="tool-crop" onclick="setTool('crop')">⊡ Crop</button>
+      <button class="tool-btn" id="tool-heal" onclick="setTool('heal')">✦ Heal</button>
+      <button class="tool-btn" id="tool-gradient" onclick="setTool('gradient')">▦ Gradient</button>
+      <button class="tool-btn" id="tool-brush" onclick="setTool('brush')">✏ Brush</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" onclick="rotateImage(-90)">↺ Rotate L</button>
+      <button class="tool-btn" onclick="rotateImage(90)">↻ Rotate R</button>
+      <button class="tool-btn" onclick="flipImage('h')">⇄ Flip H</button>
+      <button class="tool-btn" onclick="flipImage('v')">⇅ Flip V</button>
+      <span class="zoom-label" id="zoom-display">No image</span>
+    </div>
+
+    <!-- FILMSTRIP -->
+    <div class="filmstrip" id="filmstrip">
+      <div class="film-add" onclick="document.getElementById('file-input').click()">+<span>ADD</span></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel-tabs">
+      <div class="panel-tab active" onclick="switchRightTab(this,'develop')">DEVELOP</div>
+      <div class="panel-tab" onclick="switchRightTab(this,'color')">COLOR</div>
+      <div class="panel-tab" onclick="switchRightTab(this,'effects')">EFFECTS</div>
+      <div class="panel-tab" onclick="switchRightTab(this,'history')">HISTORY</div>
+    </div>
+
+    <!-- DEVELOP TAB -->
+    <div class="panel-body" id="right-develop">
+
+      <!-- HISTOGRAM -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Histogram</span>
+          <span class="section-arrow open">▶</span>
+        </div>
+        <div class="section-body open" style="padding:8px 12px 12px;">
+          <canvas id="histogram-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- PRESETS -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Presets</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div class="presets-grid" id="presets-grid"></div>
+        </div>
+      </div>
+
+      <!-- BASIC -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Basic</span>
+          <span class="section-arrow open">▶</span>
+        </div>
+        <div class="section-body open">
+          <div id="sliders-basic"></div>
+          <button class="reset-btn" onclick="resetGroup('basic')">Reset Basic</button>
+        </div>
+      </div>
+
+      <!-- TONE CURVE -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Tone Curve</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <canvas id="curve-canvas" width="220" height="220"></canvas>
+          <div class="curve-btns">
+            <button class="curve-btn active" id="curve-rgb" onclick="setCurveChannel('rgb',this)">RGB</button>
+            <button class="curve-btn" id="curve-r" onclick="setCurveChannel('r',this)" style="color:#ff5f5f">R</button>
+            <button class="curve-btn" id="curve-g" onclick="setCurveChannel('g',this)" style="color:#4ecb8d">G</button>
+            <button class="curve-btn" id="curve-b" onclick="setCurveChannel('b',this)" style="color:#7c6bff">B</button>
+          </div>
+          <button class="reset-btn" onclick="resetCurve()">Reset Curve</button>
+        </div>
+      </div>
+
+      <!-- DETAIL -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Detail</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div id="sliders-detail"></div>
+          <button class="reset-btn" onclick="resetGroup('detail')">Reset Detail</button>
+        </div>
+      </div>
+
+      <!-- LENS CORRECTION -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Lens Correction</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div id="sliders-lens"></div>
+          <button class="reset-btn" onclick="resetGroup('lens')">Reset Lens</button>
+        </div>
+      </div>
+
+      <!-- TRANSFORM -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Transform / Geometry</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div id="sliders-transform"></div>
+          <button class="reset-btn" onclick="resetGroup('transform')">Reset Transform</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- COLOR TAB -->
+    <div class="panel-body" id="right-color" style="display:none;">
+
+      <!-- WHITE BALANCE -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">White Balance</span>
+          <span class="section-arrow open">▶</span>
+        </div>
+        <div class="section-body open">
+          <select class="styled-select" onchange="applyWBPreset(this.value)">
+            <option value="custom">Custom</option>
+            <option value="daylight">☀ Daylight 5500K</option>
+            <option value="cloudy">☁ Cloudy 6500K</option>
+            <option value="tungsten">💡 Tungsten 3200K</option>
+            <option value="fluorescent">🔆 Fluorescent 4000K</option>
+            <option value="flash">⚡ Flash 5600K</option>
+          </select>
+          <div id="sliders-wb"></div>
+        </div>
+      </div>
+
+      <!-- HSL / COLOR MIX -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">HSL / Color Mix</span>
+          <span class="section-arrow open">▶</span>
+        </div>
+        <div class="section-body open">
+          <div class="hsl-grid" id="hsl-channel-btns"></div>
+          <div id="hsl-sliders"></div>
+          <button class="reset-btn" onclick="resetHSL()">Reset HSL</button>
+        </div>
+      </div>
+
+      <!-- COLOR GRADING -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Color Grading</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div class="wheels-grid">
+            <div class="wheel-wrap">
+              <div class="wheel-label">Shadows</div>
+              <canvas class="color-wheel" id="wheel-shadows" width="80" height="80"></canvas>
+            </div>
+            <div class="wheel-wrap">
+              <div class="wheel-label">Midtones</div>
+              <canvas class="color-wheel" id="wheel-midtones" width="80" height="80"></canvas>
+            </div>
+            <div class="wheel-wrap">
+              <div class="wheel-label">Highlights</div>
+              <canvas class="color-wheel" id="wheel-highlights" width="80" height="80"></canvas>
+            </div>
+          </div>
+          <div id="sliders-grading"></div>
+        </div>
+      </div>
+
+      <!-- CHANNEL MIXER -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Channel Mixer</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <span class="label-small">Output Channel</span>
+          <select class="styled-select" id="mix-channel" onchange="switchMixChannel(this.value)">
+            <option value="r">Red</option>
+            <option value="g">Green</option>
+            <option value="b">Blue</option>
+          </select>
+          <div id="sliders-mixer"></div>
+          <button class="reset-btn" onclick="resetMixer()">Reset Mixer</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- EFFECTS TAB -->
+    <div class="panel-body" id="right-effects" style="display:none;">
+
+      <!-- VIGNETTE -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Vignette</span>
+          <span class="section-arrow open">▶</span>
+        </div>
+        <div class="section-body open">
+          <div id="sliders-vignette"></div>
+          <button class="reset-btn" onclick="resetGroup('vignette')">Reset Vignette</button>
+        </div>
+      </div>
+
+      <!-- GRAIN -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Film Grain</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div id="sliders-grain"></div>
+          <button class="reset-btn" onclick="resetGroup('grain')">Reset Grain</button>
+        </div>
+      </div>
+
+      <!-- SPLIT TONING -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Split Toning</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div id="sliders-split"></div>
+          <button class="reset-btn" onclick="resetGroup('split')">Reset Split Tone</button>
+        </div>
+      </div>
+
+      <!-- TEXTURE / EFFECTS -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Texture & Haze</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <div id="sliders-texture"></div>
+        </div>
+      </div>
+
+      <!-- CALIBRATION -->
+      <div class="section">
+        <div class="section-header" onclick="toggleSection(this)">
+          <span class="section-title">Camera Calibration</span>
+          <span class="section-arrow">▶</span>
+        </div>
+        <div class="section-body">
+          <span class="label-small">Profile</span>
+          <select class="styled-select">
+            <option>Adobe Standard</option>
+            <option>Camera Faithful</option>
+            <option>Camera Landscape</option>
+            <option>Camera Portrait</option>
+            <option>Camera Vivid</option>
+            <option>Camera Neutral</option>
+          </select>
+          <div id="sliders-calibration"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- HISTORY (moved from left panel) -->
+    <div class="panel-body" id="right-history" style="display:none;">
+      <div style="padding:8px;" id="history-list">
+        <div class="history-item current">
+          <div class="history-dot"></div>
+          <div class="history-name">Original</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- hidden stubs so JS refs don't break -->
+<canvas id="nav-canvas" style="display:none;"></canvas>
+<div id="image-info" style="display:none;"></div>
+
+<!-- KEYBOARD SHORTCUTS OVERLAY -->
+<div class="shortcuts-overlay" id="shortcuts-overlay" onclick="if(event.target===this)closeShortcuts()">
+  <div class="shortcuts-panel">
+    <div class="shortcuts-title">Keyboard Shortcuts</div>
+    <div class="shortcuts-sub">Press <span class="kbd">?</span> anytime to show this panel · <span class="kbd">Esc</span> to close</div>
+
+    <div class="shortcuts-group">
+      <div class="shortcuts-group-title">File</div>
+      <div class="shortcut-row"><span class="shortcut-desc">Open image</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">O</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Export image</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">Shift</span><span class="kbd">S</span></div></div>
+    </div>
+
+    <div class="shortcuts-group">
+      <div class="shortcuts-group-title">Edit</div>
+      <div class="shortcut-row"><span class="shortcut-desc">Undo</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">Z</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Redo</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">Y</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Reset all adjustments</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">Shift</span><span class="kbd">R</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Auto enhance</span><div class="shortcut-keys"><span class="kbd">A</span></div></div>
+    </div>
+
+    <div class="shortcuts-group">
+      <div class="shortcuts-group-title">View</div>
+      <div class="shortcut-row"><span class="shortcut-desc">Zoom in</span><div class="shortcut-keys"><span class="kbd">+</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Zoom out</span><div class="shortcut-keys"><span class="kbd">−</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Fit to screen</span><div class="shortcut-keys"><span class="kbd">0</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">100% zoom</span><div class="shortcut-keys"><span class="kbd">1</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Before/After compare</span><div class="shortcut-keys"><span class="kbd">C</span></div></div>
+    </div>
+
+    <div class="shortcuts-group">
+      <div class="shortcuts-group-title">Tools</div>
+      <div class="shortcut-row"><span class="shortcut-desc">Select tool</span><div class="shortcut-keys"><span class="kbd">V</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Crop tool</span><div class="shortcut-keys"><span class="kbd">R</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Brush tool</span><div class="shortcut-keys"><span class="kbd">B</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Toggle JD watermark</span><div class="shortcut-keys"><span class="kbd">W</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Rotate left 90°</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">[</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Rotate right 90°</span><div class="shortcut-keys"><span class="kbd">Ctrl</span><span class="kbd">]</span></div></div>
+    </div>
+
+    <div class="shortcuts-group">
+      <div class="shortcuts-group-title">Navigation</div>
+      <div class="shortcut-row"><span class="shortcut-desc">Next photo</span><div class="shortcut-keys"><span class="kbd">→</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Previous photo</span><div class="shortcut-keys"><span class="kbd">←</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Show shortcuts</span><div class="shortcut-keys"><span class="kbd">?</span></div></div>
+      <div class="shortcut-row"><span class="shortcut-desc">Close any panel</span><div class="shortcut-keys"><span class="kbd">Esc</span></div></div>
+    </div>
+
+    <div style="margin-top:20px;text-align:center;">
+      <button class="header-btn" onclick="closeShortcuts()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <div class="modal-title">Export Image</div>
+    <div class="modal-row">
+      <label class="modal-label">Format</label>
+      <select class="styled-select" id="export-format">
+        <option value="image/jpeg">JPEG</option>
+        <option value="image/png">PNG</option>
+        <option value="image/webp">WebP</option>
+      </select>
+    </div>
+    <div class="modal-row">
+      <label class="modal-label">Quality (JPEG/WebP)</label>
+      <input type="range" min="1" max="100" value="92" id="export-quality" oninput="document.getElementById('export-q-val').textContent=this.value+'%'">
+      <div style="font-size:11px;color:var(--accent);text-align:right;margin-top:4px;" id="export-q-val">92%</div>
+    </div>
+    <div class="modal-row">
+      <label class="modal-label">Filename</label>
+      <input type="text" class="modal-input" id="export-name" value="lumina-export">
+    </div>
+    <div class="modal-row">
+      <label class="modal-label">Scale</label>
+      <select class="styled-select" id="export-scale">
+        <option value="1">100% (Original)</option>
+        <option value="0.75">75%</option>
+        <option value="0.5">50%</option>
+        <option value="2">200%</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="header-btn" onclick="closeExportModal()">Cancel</button>
+      <button class="header-btn primary" onclick="doExport()">Export & Download</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let originalImage = null;
+let images = []; // {name, img, adjustments}
+let currentIdx = -1;
+let zoom = 1;
+let comparing = false;
+let currentTool = 'select';
+let activeCurveChannel = 'rgb';
+let activeHSLChannel = 'red';
+let activeMixChannel = 'r';
+
+const defaultAdj = () => ({
+  // Basic
+  exposure: 0, contrast: 0, highlights: 0, shadows: 0,
+  whites: 0, blacks: 0, clarity: 0, dehaze: 0,
+  vibrance: 0, saturation: 0, texture: 0,
+  // White Balance
+  temperature: 0, tint: 0,
+  // Detail
+  sharpness: 50, sharpRadius: 1.0, sharpDetail: 25, sharpMasking: 0,
+  noiseReduction: 0, noiseDetail: 50, noiseContrast: 0,
+  colorNR: 25, colorNRDetail: 50, colorNRSmoothness: 50,
+  // Lens
+  distortion: 0, chromaticAb: 0, vignetteLens: 0,
+  // Transform
+  vertPerspective: 0, horizPerspective: 0, rotate: 0,
+  scaleX: 100, scaleY: 100, skewX: 0, skewY: 0,
+  // Vignette
+  vigAmount: 0, vigMidpoint: 50, vigRoundness: 0, vigFeather: 50, vigHighlights: 100,
+  // Grain
+  grainAmount: 0, grainSize: 25, grainRoughness: 50,
+  // Split Tone
+  highlightHue: 0, highlightSat: 0, shadowHue: 0, shadowSat: 0, splitBalance: 0,
+  // Texture Haze
+  hazeAmount: 0, hazeHue: 180, bloom: 0,
+  // Calibration
+  shadowTint: 0, redHue: 0, redSat: 0, greenHue: 0, greenSat: 0, blueHue: 0, blueSat: 0,
+  // HSL (H/S/L per color)
+  hslH: {red:0,orange:0,yellow:0,green:0,aqua:0,blue:0,purple:0,magenta:0},
+  hslS: {red:0,orange:0,yellow:0,green:0,aqua:0,blue:0,purple:0,magenta:0},
+  hslL: {red:0,orange:0,yellow:0,green:0,aqua:0,blue:0,purple:0,magenta:0},
+  // Curves: array of [x,y] control points
+  curves: {
+    rgb: [[0,0],[255,255]],
+    r: [[0,0],[255,255]],
+    g: [[0,0],[255,255]],
+    b: [[0,0],[255,255]]
+  },
+  // Channel Mixer
+  mixer: {
+    r: {r:100,g:0,b:0},
+    g: {r:0,g:100,b:0},
+    b: {r:0,g:0,b:100}
+  },
+  flipH: false, flipV: false, rotation: 0
+});
+
+let adj = defaultAdj();
+let history = [{label:'Original', adj: JSON.parse(JSON.stringify(defaultAdj()))}];
+let historyIdx = 0;
+
+// ============================================================
+// SLIDER DEFINITIONS
+// ============================================================
+const SLIDERS = {
+  basic: [
+    {key:'exposure', label:'Exposure', min:-5, max:5, step:0.01, default:0},
+    {key:'contrast', label:'Contrast', min:-100, max:100, step:1, default:0},
+    {key:'highlights', label:'Highlights', min:-100, max:100, step:1, default:0},
+    {key:'shadows', label:'Shadows', min:-100, max:100, step:1, default:0},
+    {key:'whites', label:'Whites', min:-100, max:100, step:1, default:0},
+    {key:'blacks', label:'Blacks', min:-100, max:100, step:1, default:0},
+    {key:'texture', label:'Texture', min:-100, max:100, step:1, default:0},
+    {key:'clarity', label:'Clarity', min:-100, max:100, step:1, default:0},
+    {key:'dehaze', label:'Dehaze', min:-100, max:100, step:1, default:0},
+    {key:'vibrance', label:'Vibrance', min:-100, max:100, step:1, default:0},
+    {key:'saturation', label:'Saturation', min:-100, max:100, step:1, default:0},
+  ],
+  wb: [
+    {key:'temperature', label:'Temp', min:-100, max:100, step:1, default:0},
+    {key:'tint', label:'Tint', min:-100, max:100, step:1, default:0},
+  ],
+  detail: [
+    {key:'sharpness', label:'Sharpening Amount', min:0, max:150, step:1, default:50},
+    {key:'sharpRadius', label:'Radius', min:0.5, max:3.0, step:0.1, default:1.0},
+    {key:'sharpDetail', label:'Detail', min:0, max:100, step:1, default:25},
+    {key:'sharpMasking', label:'Masking', min:0, max:100, step:1, default:0},
+    {key:'noiseReduction', label:'Noise Reduction', min:0, max:100, step:1, default:0},
+    {key:'noiseDetail', label:'NR Detail', min:0, max:100, step:1, default:50},
+    {key:'colorNR', label:'Color NR', min:0, max:100, step:1, default:25},
+    {key:'colorNRDetail', label:'Color NR Detail', min:0, max:100, step:1, default:50},
+  ],
+  lens: [
+    {key:'distortion', label:'Distortion', min:-100, max:100, step:1, default:0},
+    {key:'chromaticAb', label:'Chromatic Aberr.', min:-100, max:100, step:1, default:0},
+    {key:'vignetteLens', label:'Lens Vignette', min:-100, max:100, step:1, default:0},
+  ],
+  transform: [
+    {key:'vertPerspective', label:'Vertical', min:-100, max:100, step:1, default:0},
+    {key:'horizPerspective', label:'Horizontal', min:-100, max:100, step:1, default:0},
+    {key:'rotate', label:'Straighten', min:-45, max:45, step:0.1, default:0},
+    {key:'scaleX', label:'Scale X', min:50, max:150, step:1, default:100},
+    {key:'scaleY', label:'Scale Y', min:50, max:150, step:1, default:100},
+    {key:'skewX', label:'Skew X', min:-50, max:50, step:1, default:0},
+    {key:'skewY', label:'Skew Y', min:-50, max:50, step:1, default:0},
+  ],
+  vignette: [
+    {key:'vigAmount', label:'Amount', min:-100, max:100, step:1, default:0},
+    {key:'vigMidpoint', label:'Midpoint', min:0, max:100, step:1, default:50},
+    {key:'vigRoundness', label:'Roundness', min:-100, max:100, step:1, default:0},
+    {key:'vigFeather', label:'Feather', min:0, max:100, step:1, default:50},
+    {key:'vigHighlights', label:'Highlights', min:0, max:100, step:1, default:100},
+  ],
+  grain: [
+    {key:'grainAmount', label:'Amount', min:0, max:100, step:1, default:0},
+    {key:'grainSize', label:'Size', min:0, max:100, step:1, default:25},
+    {key:'grainRoughness', label:'Roughness', min:0, max:100, step:1, default:50},
+  ],
+  split: [
+    {key:'highlightHue', label:'Highlight Hue', min:0, max:360, step:1, default:0},
+    {key:'highlightSat', label:'Highlight Sat', min:0, max:100, step:1, default:0},
+    {key:'shadowHue', label:'Shadow Hue', min:0, max:360, step:1, default:0},
+    {key:'shadowSat', label:'Shadow Sat', min:0, max:100, step:1, default:0},
+    {key:'splitBalance', label:'Balance', min:-100, max:100, step:1, default:0},
+  ],
+  texture: [
+    {key:'hazeAmount', label:'Haze Amount', min:-100, max:100, step:1, default:0},
+    {key:'hazeHue', label:'Haze Color', min:0, max:360, step:1, default:180},
+    {key:'bloom', label:'Bloom', min:0, max:100, step:1, default:0},
+  ],
+  grading: [
+    {key:'shadowTint', label:'Shadow Lum', min:-100, max:100, step:1, default:0},
+  ],
+  calibration: [
+    {key:'shadowTint', label:'Shadow Tint', min:-100, max:100, step:1, default:0},
+    {key:'redHue', label:'Red Hue', min:-100, max:100, step:1, default:0},
+    {key:'redSat', label:'Red Sat', min:-100, max:100, step:1, default:0},
+    {key:'greenHue', label:'Green Hue', min:-100, max:100, step:1, default:0},
+    {key:'greenSat', label:'Green Sat', min:-100, max:100, step:1, default:0},
+    {key:'blueHue', label:'Blue Hue', min:-100, max:100, step:1, default:0},
+    {key:'blueSat', label:'Blue Sat', min:-100, max:100, step:1, default:0},
+  ],
+};
+
+const MIXER_SLIDERS = [
+  {key:'r', label:'Red', cl:'red'},
+  {key:'g', label:'Green', cl:'green'},
+  {key:'b', label:'Blue', cl:'blue'},
+];
+
+const HSL_CHANNELS = ['red','orange','yellow','green','aqua','blue','purple','magenta'];
+const HSL_COLORS = {red:'#ff4444',orange:'#ff8800',yellow:'#ffdd00',green:'#44dd44',aqua:'#00cccc',blue:'#4488ff',purple:'#aa44ff',magenta:'#ff44aa'};
+
+// ============================================================
+// BUILD UI
+// ============================================================
+function buildSliders(group, containerId) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  (SLIDERS[group]||[]).forEach(s => {
+    container.appendChild(makeSlider(s.key, s.label, s.min, s.max, s.step, adj[s.key], s.cl));
+  });
+}
+
+function getNudgeStep(key, step, min, max) {
+  // Smart nudge amounts per slider type
+  const nudgeMap = {
+    exposure: 0.10,
+    sharpRadius: 0.1,
+    rotate: 0.5,
+  };
+  if (nudgeMap[key]) return nudgeMap[key];
+  if (step < 1) return step;          // e.g. 0.01 step → nudge by 0.01
+  const range = max - min;
+  if (range <= 10) return 0.5;
+  if (range <= 20) return 1;
+  return 5;                            // big ranges (0–100, -100–100) → nudge by 5
+}
+
+function nudgeSlider(key, direction) {
+  const s = Object.values(SLIDERS).flat().find(x => x.key === key);
+  if (!s) return;
+  const nudge = getNudgeStep(key, s.step, s.min, s.max) * direction;
+  const newVal = Math.max(s.min, Math.min(s.max, +(adj[key] || 0) + nudge));
+  const rounded = s.step < 1 ? Math.round(newVal / s.step) * s.step : Math.round(newVal);
+  adj[key] = rounded;
+  const el = document.getElementById('sl-' + key);
+  if (el) el.value = rounded;
+  const vel = document.getElementById('val-' + key);
+  if (vel) vel.textContent = fmtVal(rounded, s.step);
+  renderPreview(); updateHistogram(); addHistory(key);
+}
+
+function makeSlider(key, label, min, max, step, val, cl='') {
+  const s = Object.values(SLIDERS).flat().find(x=>x.key===key);
+  const defVal = s ? s.default : 0;
+  const nudge = getNudgeStep(key, step, min, max);
+  const div = document.createElement('div');
+  div.className = 'slider-row';
+  div.innerHTML = `
+    <div class="slider-label">
+      <span class="slider-name" title="Double-click to reset" ondblclick="resetSlider('${key}',${defVal},${step})">${label}</span>
+      <div class="slider-nudge">
+        <button class="nudge-btn" title="-${nudge}" onmousedown="event.preventDefault()" onclick="nudgeSlider('${key}',-1)">−</button>
+        <span class="slider-value" id="val-${key}">${fmtVal(val,step)}</span>
+        <button class="nudge-btn" title="+${nudge}" onmousedown="event.preventDefault()" onclick="nudgeSlider('${key}',1)">+</button>
+      </div>
+    </div>
+    <input type="range" class="${cl}" min="${min}" max="${max}" step="${step}" value="${val}" id="sl-${key}"
+      oninput="setAdj('${key}',+this.value,'${key}')">
+  `;
+  return div;
+}
+
+function fmtVal(v, step) {
+  if (step < 1) return (+v).toFixed(2);
+  return (+v).toFixed(0);
+}
+
+function resetSlider(key, defVal, step) {
+  adj[key] = defVal;
+  const el = document.getElementById('sl-'+key);
+  if (el) el.value = defVal;
+  const vel = document.getElementById('val-'+key);
+  if (vel) vel.textContent = fmtVal(defVal, step);
+  renderPreview(); updateHistogram(); addHistory('Reset '+key);
+  showToast(key + ' reset to ' + fmtVal(defVal, step));
+}
+
+function setAdj(key, val, histLabel, skipRender=false) {
+  adj[key] = val;
+  const valEl = document.getElementById('val-'+key);
+  if (valEl) {
+    const s = Object.values(SLIDERS).flat().find(x=>x.key===key);
+    valEl.textContent = fmtVal(val, s?s.step:1);
+  }
+  if (!skipRender) {
+    renderPreview();
+    updateHistogram();
+    addHistory(histLabel||key);
+  }
+}
+
+// HSL Channel UI
+function buildHSLChannelBtns() {
+  const c = document.getElementById('hsl-channel-btns');
+  c.innerHTML = '';
+  HSL_CHANNELS.forEach(ch => {
+    const btn = document.createElement('div');
+    btn.className = 'hsl-channel' + (ch===activeHSLChannel?' active':'');
+    btn.id = 'hslbtn-'+ch;
+    btn.innerHTML = `<div class="hsl-dot" style="background:${HSL_COLORS[ch]}"></div>${ch}`;
+    btn.onclick = () => switchHSLChannel(ch);
+    c.appendChild(btn);
+  });
+  buildHSLSliders();
+}
+
+function switchHSLChannel(ch) {
+  activeHSLChannel = ch;
+  document.querySelectorAll('.hsl-channel').forEach(b=>b.classList.remove('active'));
+  document.getElementById('hslbtn-'+ch)?.classList.add('active');
+  buildHSLSliders();
+}
+
+function buildHSLSliders() {
+  const c = document.getElementById('hsl-sliders');
+  c.innerHTML = '';
+  ['hslH','hslS','hslL'].forEach((type,i) => {
+    const labels = ['Hue','Saturation','Luminance'];
+    const range = type==='hslH'?[-180,180]:[-100,100];
+    const nudge = type==='hslH' ? 5 : 5;
+    const val = adj[type][activeHSLChannel];
+    const div = document.createElement('div');
+    div.className = 'slider-row';
+    div.innerHTML = `
+      <div class="slider-label">
+        <span class="slider-name" title="Double-click to reset" ondblclick="resetHSLSlider('${type}')">${labels[i]}</span>
+        <div class="slider-nudge">
+          <button class="nudge-btn" onmousedown="event.preventDefault()" onclick="nudgeHSL('${type}',-1)">−</button>
+          <span class="slider-value" id="val-hsl-${type}">${val}</span>
+          <button class="nudge-btn" onmousedown="event.preventDefault()" onclick="nudgeHSL('${type}',1)">+</button>
+        </div>
+      </div>
+      <input type="range" min="${range[0]}" max="${range[1]}" step="1" value="${val}" id="sl-hsl-${type}"
+        oninput="setHSL('${type}',+this.value)">
+    `;
+    c.appendChild(div);
+  });
+}
+
+function nudgeHSL(type, direction) {
+  const range = type==='hslH' ? [-180,180] : [-100,100];
+  const nudge = 5 * direction;
+  const newVal = Math.max(range[0], Math.min(range[1], (adj[type][activeHSLChannel]||0) + nudge));
+  adj[type][activeHSLChannel] = newVal;
+  const el = document.getElementById('sl-hsl-'+type);
+  if (el) el.value = newVal;
+  const vel = document.getElementById('val-hsl-'+type);
+  if (vel) vel.textContent = newVal;
+  renderPreview(); addHistory('HSL '+type);
+}
+
+function resetHSLSlider(type) {
+  adj[type][activeHSLChannel] = 0;
+  const el = document.getElementById('sl-hsl-'+type);
+  if (el) el.value = 0;
+  const vel = document.getElementById('val-hsl-'+type);
+  if (vel) vel.textContent = 0;
+  renderPreview(); addHistory('Reset HSL '+type);
+  showToast(type.replace('hsl','') + ' ' + activeHSLChannel + ' reset');
+}
+
+function setHSL(type, val) {
+  adj[type][activeHSLChannel] = val;
+  const el = document.getElementById('val-hsl-'+type);
+  if (el) el.textContent = val;
+  renderPreview();
+  addHistory('HSL '+activeHSLChannel);
+}
+
+// Channel Mixer UI
+function buildMixerSliders() {
+  const c = document.getElementById('sliders-mixer');
+  c.innerHTML = '';
+  const ch = activeMixChannel;
+  const defaults = {r:{r:100,g:0,b:0},g:{r:0,g:100,b:0},b:{r:0,g:0,b:100}};
+  MIXER_SLIDERS.forEach(s => {
+    const val = adj.mixer[ch][s.key];
+    const defVal = defaults[ch][s.key];
+    const div = document.createElement('div');
+    div.className = 'slider-row';
+    div.innerHTML = `
+      <div class="slider-label">
+        <span class="slider-name" title="Double-click to reset" ondblclick="resetMixerSlider('${s.key}',${defVal})">${s.label}</span>
+        <div class="slider-nudge">
+          <button class="nudge-btn" onmousedown="event.preventDefault()" onclick="nudgeMixer('${s.key}',-1)">−</button>
+          <span class="slider-value" id="val-mix-${s.key}">${val}</span>
+          <button class="nudge-btn" onmousedown="event.preventDefault()" onclick="nudgeMixer('${s.key}',1)">+</button>
+        </div>
+      </div>
+      <input type="range" class="${s.cl}" min="-200" max="200" step="1" value="${val}" id="sl-mix-${s.key}"
+        oninput="setMixer('${s.key}',+this.value)">
+    `;
+    c.appendChild(div);
+  });
+}
+
+function nudgeMixer(subKey, direction) {
+  const newVal = Math.max(-200, Math.min(200, (adj.mixer[activeMixChannel][subKey]||0) + 5*direction));
+  adj.mixer[activeMixChannel][subKey] = newVal;
+  const el = document.getElementById('sl-mix-'+subKey);
+  if (el) el.value = newVal;
+  const vel = document.getElementById('val-mix-'+subKey);
+  if (vel) vel.textContent = newVal;
+  renderPreview(); addHistory('Mixer');
+}
+
+function resetMixerSlider(subKey, defVal) {
+  adj.mixer[activeMixChannel][subKey] = defVal;
+  const el = document.getElementById('sl-mix-'+subKey);
+  if (el) el.value = defVal;
+  const vel = document.getElementById('val-mix-'+subKey);
+  if (vel) vel.textContent = defVal;
+  renderPreview(); addHistory('Reset Mixer '+subKey);
+  showToast('Mixer ' + subKey + ' reset');
+}
+
+function switchMixChannel(ch) {
+  activeMixChannel = ch;
+  buildMixerSliders();
+}
+
+function setMixer(subKey, val) {
+  adj.mixer[activeMixChannel][subKey] = val;
+  const el = document.getElementById('val-mix-'+subKey);
+  if (el) el.textContent = val;
+  renderPreview();
+  addHistory('Mixer');
+}
+
+// ============================================================
+// BUILD ALL SLIDERS
+// ============================================================
+function buildAllSliders() {
+  buildSliders('basic','sliders-basic');
+  buildSliders('wb','sliders-wb');
+  buildSliders('detail','sliders-detail');
+  buildSliders('lens','sliders-lens');
+  buildSliders('transform','sliders-transform');
+  buildSliders('vignette','sliders-vignette');
+  buildSliders('grain','sliders-grain');
+  buildSliders('split','sliders-split');
+  buildSliders('texture','sliders-texture');
+  buildSliders('grading','sliders-grading');
+  buildSliders('calibration','sliders-calibration');
+  buildHSLChannelBtns();
+  buildMixerSliders();
+  buildPresets();
+  buildColorWheels();
+}
+
+function syncSliderValues() {
+  // Sync all range inputs to current adj
+  Object.values(SLIDERS).flat().forEach(s => {
+    const el = document.getElementById('sl-'+s.key);
+    if (el) el.value = adj[s.key];
+    const vel = document.getElementById('val-'+s.key);
+    if (vel) vel.textContent = fmtVal(adj[s.key], s.step);
+  });
+  // HSL
+  ['hslH','hslS','hslL'].forEach(type => {
+    const el = document.getElementById('sl-hsl-'+type);
+    if (el) el.value = adj[type][activeHSLChannel];
+    const vel = document.getElementById('val-hsl-'+type);
+    if (vel) vel.textContent = adj[type][activeHSLChannel];
+  });
+  // Mixer
+  MIXER_SLIDERS.forEach(s => {
+    const el = document.getElementById('sl-mix-'+s.key);
+    if (el) el.value = adj.mixer[activeMixChannel][s.key];
+    const vel = document.getElementById('val-mix-'+s.key);
+    if (vel) vel.textContent = adj.mixer[activeMixChannel][s.key];
+  });
+}
+
+// ============================================================
+// FILE LOADING
+// ============================================================
+function handleDrop(e) {
+  e.preventDefault();
+  document.querySelector('.upload-zone').classList.remove('drag-over');
+  loadFiles({target:{files: e.dataTransfer.files}});
+}
+
+function loadFiles(event) {
+  const files = Array.from(event.target.files);
+  if (!files.length) return;
+  let loaded = 0;
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const entry = {name:file.name, img, adjustments: JSON.parse(JSON.stringify(defaultAdj()))};
+        images.push(entry);
+        addFilmstripItem(images.length-1, img, file.name);
+        if (currentIdx < 0) selectImage(images.length-1);
+        loaded++;
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function selectImage(idx) {
+  if (idx < 0 || idx >= images.length) return;
+  // Save current adj
+  if (currentIdx >= 0) images[currentIdx].adjustments = JSON.parse(JSON.stringify(adj));
+  currentIdx = idx;
+  originalImage = images[idx].img;
+  adj = JSON.parse(JSON.stringify(images[idx].adjustments));
+  // Update UI
+  document.getElementById('canvas-placeholder').style.display = 'none';
+  document.getElementById('preview-canvas').style.display = 'block';
+  document.querySelectorAll('.film-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  syncSliderValues();
+  buildHSLSliders();
+  buildMixerSliders();
+  renderPreview();
+  updateHistogram();
+  updateNavCanvas();
+  updateImageInfo();
+  // Update tone curve
+  drawCurve();
+}
+
+function addFilmstripItem(idx, img, name) {
+  const strip = document.getElementById('filmstrip');
+  const item = document.createElement('div');
+  item.className = 'film-item';
+  item.id = 'film-'+idx;
+  item.onclick = () => selectImage(idx);
+  const c = document.createElement('canvas');
+  c.width = 80; c.height = 80;
+  const ctx = c.getContext('2d');
+  const s = Math.max(80/img.width, 80/img.height);
+  const w = img.width*s, h = img.height*s;
+  ctx.drawImage(img,(80-w)/2,(80-h)/2,w,h);
+  item.appendChild(c);
+  // Short filename label
+  const lbl = document.createElement('div');
+  lbl.className = 'film-item-name';
+  lbl.textContent = (name||'').replace(/\.[^.]+$/, ''); // strip extension
+  item.appendChild(lbl);
+  strip.insertBefore(item, strip.querySelector('.film-add'));
+}
+
+// ============================================================
+// RENDER ENGINE
+// ============================================================
+function renderPreview() {
+  if (!originalImage) return;
+  const canvas = document.getElementById('preview-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = originalImage.width;
+  canvas.height = originalImage.height;
+  ctx.drawImage(originalImage, 0, 0);
+  let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  applyAdjustments(imageData);
+  ctx.putImageData(imageData, 0, 0);
+  // Watermark drawn on top (not baked into pixel data)
+  drawWatermark(ctx, canvas.width, canvas.height);
+  updateNavCanvas();
+}
+
+function applyAdjustments(imageData) {
+  const d = imageData.data;
+  const a = adj;
+
+  // Pre-compute LUT for faster rendering
+  const rLUT = new Uint8Array(256);
+  const gLUT = new Uint8Array(256);
+  const bLUT = new Uint8Array(256);
+
+  for (let i = 0; i < 256; i++) {
+    let r = i/255, g = i/255, b = i/255;
+
+    // Exposure
+    const expFactor = Math.pow(2, a.exposure);
+    r *= expFactor; g *= expFactor; b *= expFactor;
+
+    // Contrast (S-curve)
+    if (a.contrast !== 0) {
+      const c = (a.contrast / 100) * 0.8;
+      r = contrastS(r, c); g = contrastS(g, c); b = contrastS(b, c);
+    }
+
+    // Temperature (color shift)
+    if (a.temperature !== 0) {
+      const t = a.temperature / 100;
+      r += t * 0.15; b -= t * 0.1;
+    }
+    // Tint
+    if (a.tint !== 0) {
+      const t = a.tint / 100;
+      g += t * 0.1; r -= t * 0.04;
+    }
+
+    rLUT[i] = clamp255(r * 255);
+    gLUT[i] = clamp255(g * 255);
+    bLUT[i] = clamp255(b * 255);
+  }
+
+  // Per-pixel processing
+  for (let i = 0; i < d.length; i += 4) {
+    let r = rLUT[d[i]], g = gLUT[d[i+1]], b = bLUT[d[i+2]];
+    let lum = 0.299*r + 0.587*g + 0.114*b;
+
+    // Highlights / Shadows / Whites / Blacks
+    if (a.highlights !== 0) {
+      const mask = Math.pow(lum/255, 1.5);
+      const shift = (a.highlights/100)*60*mask;
+      r = clamp255(r+shift); g = clamp255(g+shift); b = clamp255(b+shift);
+    }
+    if (a.shadows !== 0) {
+      const mask = Math.pow(1-lum/255, 2);
+      const shift = (a.shadows/100)*80*mask;
+      r = clamp255(r+shift); g = clamp255(g+shift); b = clamp255(b+shift);
+    }
+    if (a.whites !== 0) {
+      const mask = Math.pow(lum/255, 3);
+      const shift = (a.whites/100)*40*mask;
+      r = clamp255(r+shift); g = clamp255(g+shift); b = clamp255(b+shift);
+    }
+    if (a.blacks !== 0) {
+      const mask = Math.pow(1-lum/255, 3);
+      const shift = (a.blacks/100)*-40*mask;
+      r = clamp255(r+shift); g = clamp255(g+shift); b = clamp255(b+shift);
+    }
+
+    // Saturation
+    if (a.saturation !== 0) {
+      lum = 0.299*r + 0.587*g + 0.114*b;
+      const s = 1 + a.saturation/100;
+      r = clamp255(lum + (r-lum)*s);
+      g = clamp255(lum + (g-lum)*s);
+      b = clamp255(lum + (b-lum)*s);
+    }
+
+    // Vibrance (saturate less-saturated pixels more)
+    if (a.vibrance !== 0) {
+      lum = 0.299*r + 0.587*g + 0.114*b;
+      const max = Math.max(r,g,b), min = Math.min(r,g,b);
+      const sat = (max-min)/Math.max(max,1);
+      const vf = (a.vibrance/100) * (1-sat);
+      r = clamp255(lum + (r-lum)*(1+vf));
+      g = clamp255(lum + (g-lum)*(1+vf));
+      b = clamp255(lum + (b-lum)*(1+vf));
+    }
+
+    // Clarity (local contrast mid-tones simulation)
+    if (a.clarity !== 0) {
+      lum = 0.299*r + 0.587*g + 0.114*b;
+      const midMask = 4*(lum/255)*(1-lum/255);
+      const shift = (a.clarity/100)*25*midMask;
+      r = clamp255(r+shift); g = clamp255(g+shift); b = clamp255(b+shift);
+    }
+
+    // Dehaze
+    if (a.dehaze !== 0) {
+      const shift = (a.dehaze/100)*30;
+      r = clamp255(r-shift); g = clamp255(g-shift); b = clamp255(b-shift);
+    }
+
+    // Split Toning
+    if (a.highlightSat > 0 || a.shadowSat > 0) {
+      lum = 0.299*r + 0.587*g + 0.114*b;
+      const hMask = Math.pow(lum/255, 2);
+      const sMask = Math.pow(1-lum/255, 2);
+      if (a.highlightSat > 0) {
+        const [hr,hg,hb] = hslToRgb(a.highlightHue/360,1,0.5);
+        const f = (a.highlightSat/100)*hMask*0.3;
+        r = clamp255(r*(1-f)+hr*f); g = clamp255(g*(1-f)+hg*f); b = clamp255(b*(1-f)+hb*f);
+      }
+      if (a.shadowSat > 0) {
+        const [sr,sg,sb] = hslToRgb(a.shadowHue/360,1,0.5);
+        const f = (a.shadowSat/100)*sMask*0.3;
+        r = clamp255(r*(1-f)+sr*f); g = clamp255(g*(1-f)+sg*f); b = clamp255(b*(1-f)+sb*f);
+      }
+    }
+
+    // Calibration
+    if (a.redSat !== 0 || a.greenSat !== 0 || a.blueSat !== 0) {
+      if (a.redSat !== 0) {
+        const rs = 1 + a.redSat/100;
+        const rl = 0.299*r;
+        r = clamp255(rl + (r-rl)*rs);
+      }
+    }
+
+    d[i] = r; d[i+1] = g; d[i+2] = b;
+  }
+
+  // Apply tone curve to final image
+  applyCurveLUT(d);
+
+  // Apply grain
+  if (a.grainAmount > 0) {
+    const strength = a.grainAmount/100;
+    for (let i = 0; i < d.length; i+=4) {
+      const noise = (Math.random()-0.5)*strength*60;
+      d[i] = clamp255(d[i]+noise);
+      d[i+1] = clamp255(d[i+1]+noise);
+      d[i+2] = clamp255(d[i+2]+noise);
+    }
+  }
+
+  // Apply vignette
+  if (a.vigAmount !== 0) {
+    const w = imageData.width, h = imageData.height;
+    const cx = w/2, cy = h/2;
+    const maxDist = Math.sqrt(cx*cx+cy*cy);
+    const mid = a.vigMidpoint/100;
+    const feather = a.vigFeather/100;
+    for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+      const dx=(x-cx)/cx, dy=(y-cy)/cy;
+      const dist = Math.sqrt(dx*dx+dy*dy)*0.7;
+      const t = smoothstep(mid, mid+feather*0.5+0.01, dist);
+      const strength = t*(a.vigAmount/100)*(-1);
+      const idx = (y*w+x)*4;
+      d[idx] = clamp255(d[idx]+d[idx]*strength);
+      d[idx+1] = clamp255(d[idx+1]+d[idx+1]*strength);
+      d[idx+2] = clamp255(d[idx+2]+d[idx+2]*strength);
+    }
+  }
+}
+
+function applyCurveLUT(d) {
+  const channels = ['rgb','r','g','b'];
+  const luts = {};
+  channels.forEach(ch => {
+    const pts = adj.curves[ch];
+    luts[ch] = buildCurveLUT(pts);
+  });
+  for (let i=0; i<d.length; i+=4) {
+    let r = d[i], g = d[i+1], b = d[i+2];
+    // Apply per-channel curves
+    r = luts.r[r]; g = luts.g[g]; b = luts.b[b];
+    // Apply RGB curve
+    r = luts.rgb[r]; g = luts.rgb[g]; b = luts.rgb[b];
+    d[i]=r; d[i+1]=g; d[i+2]=b;
+  }
+}
+
+function buildCurveLUT(points) {
+  const lut = new Uint8Array(256);
+  for (let i=0; i<256; i++) {
+    lut[i] = clamp255(Math.round(cubicSplineInterp(points, i)));
+  }
+  return lut;
+}
+
+// Catmull-Rom cubic spline interpolation — smooth like Lightroom
+function cubicSplineInterp(pts, x) {
+  if (pts.length < 2) return x;
+  if (x <= pts[0][0]) return pts[0][1];
+  if (x >= pts[pts.length-1][0]) return pts[pts.length-1][1];
+
+  // Find segment
+  let i = 1;
+  while (i < pts.length-1 && pts[i][0] < x) i++;
+  // pts[i-1] .. pts[i] is our segment
+
+  // Catmull-Rom: need p0,p1,p2,p3
+  const p0 = pts[Math.max(0, i-2)];
+  const p1 = pts[i-1];
+  const p2 = pts[i];
+  const p3 = pts[Math.min(pts.length-1, i+1)];
+
+  const t = (x - p1[0]) / (p2[0] - p1[0]);
+  const t2 = t*t, t3 = t2*t;
+
+  // Catmull-Rom matrix
+  const v = 0.5 * (
+    (2*p1[1]) +
+    (-p0[1] + p2[1]) * t +
+    (2*p0[1] - 5*p1[1] + 4*p2[1] - p3[1]) * t2 +
+    (-p0[1] + 3*p1[1] - 3*p2[1] + p3[1]) * t3
+  );
+  return Math.max(0, Math.min(255, v));
+}
+
+// Legacy kept for fallback
+function interpolateCurve(pts, x) {
+  return cubicSplineInterp(pts, x);
+}
+
+function contrastS(v, c) {
+  // Sigmoid-style contrast
+  if (c > 0) return v + c*(v-0.5)*(1-Math.abs(v-0.5)*2);
+  return v + c*(v-0.5)*(1-Math.abs(v-0.5)*2);
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x-edge0)/(edge1-edge0)));
+  return t*t*(3-2*t);
+}
+
+function clamp255(v) { return Math.max(0,Math.min(255,Math.round(v))); }
+
+function hslToRgb(h,s,l) {
+  let r,g,b;
+  if (s===0) { r=g=b=l; } else {
+    const q = l<0.5?l*(1+s):l+s-l*s;
+    const p = 2*l-q;
+    r = hue2rgb(p,q,h+1/3); g = hue2rgb(p,q,h); b = hue2rgb(p,q,h-1/3);
+  }
+  return [r*255,g*255,b*255];
+}
+function hue2rgb(p,q,t) {
+  if(t<0)t+=1; if(t>1)t-=1;
+  if(t<1/6)return p+(q-p)*6*t;
+  if(t<1/2)return q;
+  if(t<2/3)return p+(q-p)*(2/3-t)*6;
+  return p;
+}
+
+// ============================================================
+// TONE CURVE
+// ============================================================
+let curveDragging = null;
+
+function drawCurve() {
+  const canvas = document.getElementById('curve-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background grid
+  ctx.strokeStyle = '#1e1e25';
+  ctx.lineWidth = 1;
+  for (let i=1; i<4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i*W/4,0); ctx.lineTo(i*W/4,H);
+    ctx.moveTo(0,i*H/4); ctx.lineTo(W,i*H/4);
+    ctx.stroke();
+  }
+
+  // Diagonal baseline
+  ctx.strokeStyle = '#2a2a35';
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(W,0); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const pts = adj.curves[activeCurveChannel];
+  const color = {rgb:'#e8c547',r:'#ff5f5f',g:'#4ecb8d',b:'#7c6bff'}[activeCurveChannel];
+
+  // Draw smooth spline by sampling many points
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  let started = false;
+  for (let xi=0; xi<=255; xi++) {
+    const yi = cubicSplineInterp(pts, xi);
+    const px = xi/255*W;
+    const py = H - Math.max(0,Math.min(255,yi))/255*H;
+    if (!started) { ctx.moveTo(px,py); started=true; }
+    else ctx.lineTo(px,py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Fill under curve (subtle)
+  ctx.save();
+  ctx.beginPath();
+  for (let xi=0; xi<=255; xi++) {
+    const yi = cubicSplineInterp(pts, xi);
+    const px = xi/255*W;
+    const py = H - Math.max(0,Math.min(255,yi))/255*H;
+    if (xi===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, color.replace('#','rgba(').replace(/(..)(..)(..)/, (_,r,g,b)=>`${parseInt(r,16)},${parseInt(g,16)},${parseInt(b,16)},0.12)`));
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // Control points
+  pts.forEach((p,i) => {
+    const px = p[0]/255*W, py = H - p[1]/255*H;
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(px,py,7,0,Math.PI*2);
+    ctx.fillStyle = curveDragging===i ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.3)';
+    ctx.fill();
+    // Inner dot
+    ctx.beginPath();
+    ctx.arc(px,py,4,0,Math.PI*2);
+    ctx.fillStyle = curveDragging===i ? '#fff' : color;
+    ctx.fill();
+    ctx.strokeStyle = '#0d0d0f';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+}
+
+function initCurveCanvas() {
+  const canvas = document.getElementById('curve-canvas');
+  let dragX = null, dragY = null; // track original coords to find point after sort
+
+  canvas.addEventListener('mousedown', e => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width/rect.width, sy = canvas.height/rect.height;
+    const mx = (e.clientX-rect.left)*sx, my = (e.clientY-rect.top)*sy;
+    const pts = adj.curves[activeCurveChannel];
+    // Check existing points (larger hit radius)
+    for (let i=0; i<pts.length; i++) {
+      const px=pts[i][0]/255*canvas.width, py=canvas.height-pts[i][1]/255*canvas.height;
+      if (Math.hypot(mx-px,my-py)<12) {
+        curveDragging=i;
+        dragX = pts[i][0]; dragY = pts[i][1];
+        canvas.style.cursor='grabbing';
+        return;
+      }
+    }
+    // Add new point
+    const x = Math.round(mx/canvas.width*255);
+    const y = Math.round((1-my/canvas.height)*255);
+    pts.push([x, Math.max(0,Math.min(255,y))]);
+    pts.sort((a,b)=>a[0]-b[0]);
+    curveDragging = pts.findIndex(p=>p[0]===x);
+    dragX = x; dragY = y;
+    drawCurve();
+    canvas.style.cursor='grabbing';
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width/rect.width, sy = canvas.height/rect.height;
+    const mx = (e.clientX-rect.left)*sx, my = (e.clientY-rect.top)*sy;
+
+    if (curveDragging === null) {
+      // Show pointer if hovering a point
+      const pts = adj.curves[activeCurveChannel];
+      let onPoint = false;
+      for (let i=0; i<pts.length; i++) {
+        const px=pts[i][0]/255*canvas.width, py=canvas.height-pts[i][1]/255*canvas.height;
+        if (Math.hypot(mx-px,my-py)<12) { onPoint=true; break; }
+      }
+      canvas.style.cursor = onPoint ? 'grab' : 'crosshair';
+      return;
+    }
+
+    const pts = adj.curves[activeCurveChannel];
+    if (curveDragging === null || curveDragging >= pts.length) return;
+
+    const isFirst = curveDragging === 0;
+    const isLast = curveDragging === pts.length - 1;
+
+    let newX = Math.round(mx / canvas.width * 255);
+    let newY = Math.round((1 - my / canvas.height) * 255);
+    newX = Math.max(0, Math.min(255, newX));
+    newY = Math.max(0, Math.min(255, newY));
+
+    // Lock first/last point x positions
+    if (isFirst) newX = 0;
+    if (isLast) newX = 255;
+
+    // Prevent crossing adjacent points
+    if (!isFirst) newX = Math.max(pts[curveDragging-1][0]+1, newX);
+    if (!isLast) newX = Math.min(pts[curveDragging+1][0]-1, newX);
+
+    pts[curveDragging][0] = newX;
+    pts[curveDragging][1] = newY;
+    drawCurve();
+    renderPreview();
+  });
+
+  canvas.addEventListener('mouseup', e => {
+    if (curveDragging !== null) {
+      curveDragging = null; dragX=null; dragY=null;
+      canvas.style.cursor = 'crosshair';
+      addHistory('Curve');
+    }
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    if (curveDragging !== null) {
+      curveDragging = null; dragX=null; dragY=null;
+      canvas.style.cursor = 'crosshair';
+    }
+  });
+
+  // Double-click to remove point (not endpoints)
+  canvas.addEventListener('dblclick', e => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width/rect.width, sy = canvas.height/rect.height;
+    const mx = (e.clientX-rect.left)*sx, my = (e.clientY-rect.top)*sy;
+    const pts = adj.curves[activeCurveChannel];
+    for (let i=1; i<pts.length-1; i++) {
+      const px=pts[i][0]/255*canvas.width, py=canvas.height-pts[i][1]/255*canvas.height;
+      if (Math.hypot(mx-px,my-py)<12) {
+        pts.splice(i,1); drawCurve(); renderPreview();
+        addHistory('Curve point removed');
+        return;
+      }
+    }
+  });
+
+  drawCurve();
+}
+
+function setCurveChannel(ch, btn) {
+  activeCurveChannel = ch;
+  document.querySelectorAll('.curve-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  drawCurve();
+}
+
+function resetCurve() {
+  adj.curves[activeCurveChannel] = [[0,0],[255,255]];
+  drawCurve(); renderPreview(); addHistory('Reset Curve');
+  showToast('Curve reset');
+}
+
+// ============================================================
+// HISTOGRAM
+// ============================================================
+function updateHistogram() {
+  const canvas = document.getElementById('histogram-canvas');
+  if (!canvas || !originalImage) return;
+  // Use preview canvas data
+  const preview = document.getElementById('preview-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width = canvas.offsetWidth;
+  const H = canvas.height = 80;
+
+  const pCtx = preview.getContext('2d');
+  const data = pCtx.getImageData(0,0,preview.width,preview.height).data;
+
+  const rHist=new Array(256).fill(0), gHist=new Array(256).fill(0), bHist=new Array(256).fill(0), lHist=new Array(256).fill(0);
+  for (let i=0; i<data.length; i+=4) {
+    rHist[data[i]]++; gHist[data[i+1]]++; bHist[data[i+2]]++;
+    lHist[Math.round(0.299*data[i]+0.587*data[i+1]+0.114*data[i+2])]++;
+  }
+
+  const maxVal = Math.max(...lHist);
+  ctx.clearRect(0,0,W,H);
+
+  const drawHistLine = (hist, color) => {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    for (let i=0;i<256;i++) {
+      const x=i/255*W, y=H-(hist[i]/maxVal)*H;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = color.replace('0.8','0.15');
+    ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+  };
+  drawHistLine(rHist,'rgba(255,95,95,0.8)');
+  drawHistLine(gHist,'rgba(78,203,141,0.8)');
+  drawHistLine(bHist,'rgba(124,107,255,0.8)');
+}
+
+// ============================================================
+// NAV CANVAS
+// ============================================================
+function updateNavCanvas() {
+  const canvas = document.getElementById('nav-canvas');
+  if (!canvas || !originalImage) return;
+  const preview = document.getElementById('preview-canvas');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio || 200;
+  canvas.height = canvas.offsetHeight * window.devicePixelRatio || 150;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
+}
+
+// ============================================================
+// COLOR WHEELS
+// ============================================================
+function buildColorWheels() {
+  ['shadows','midtones','highlights'].forEach(name => {
+    const c = document.getElementById('wheel-'+name);
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    drawColorWheel(ctx, c.width, c.height);
+    c.addEventListener('click', e => {
+      const rect = c.getBoundingClientRect();
+      const cx = c.width/2, cy = c.height/2;
+      const x = (e.clientX-rect.left)/(rect.width/c.width)-cx;
+      const y = (e.clientY-rect.top)/(rect.height/c.height)-cy;
+      // draw marker
+      ctx.clearRect(0,0,c.width,c.height);
+      drawColorWheel(ctx,c.width,c.height);
+      ctx.beginPath();
+      ctx.arc(cx+x,cy+y,4,0,Math.PI*2);
+      ctx.strokeStyle='#fff';
+      ctx.lineWidth=2;
+      ctx.stroke();
+    });
+  });
+}
+
+function drawColorWheel(ctx, W, H) {
+  const cx=W/2, cy=H/2, r=Math.min(cx,cy)-2;
+  const img = ctx.createImageData(W,H);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+    const dx=x-cx, dy=y-cy, dist=Math.sqrt(dx*dx+dy*dy)/r;
+    if (dist>1) { img.data[(y*W+x)*4+3]=0; continue; }
+    const hue=(Math.atan2(dy,dx)+Math.PI)/(2*Math.PI);
+    const [rr,gg,bb]=hslToRgb(hue,dist,0.5);
+    const i=(y*W+x)*4;
+    img.data[i]=rr; img.data[i+1]=gg; img.data[i+2]=bb;
+    img.data[i+3]=Math.round((1-Math.max(0,dist-0.95)/0.05)*255);
+  }
+  ctx.putImageData(img,0,0);
+  // Center dot
+  ctx.beginPath(); ctx.arc(cx,cy,3,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.fill();
+}
+
+// ============================================================
+// PRESETS
+// ============================================================
+const PRESETS = [
+  {name:'Vivid', adj:{vibrance:40,saturation:20,clarity:20,contrast:15}},
+  {name:'Matte', adj:{blacks:-30,highlights:-20,saturation:-10,contrast:-20}},
+  {name:'B&W', adj:{saturation:-100,contrast:20,clarity:30}},
+  {name:'Faded', adj:{blacks:-40,shadows:20,saturation:-20,dehaze:-20}},
+  {name:'Cinematic', adj:{contrast:20,saturation:-15,shadows:-20,highlights:-10,temperature:-20}},
+  {name:'Golden Hr', adj:{temperature:40,tint:10,vibrance:30,shadows:20,highlights:-10}},
+  {name:'Cool Blue', adj:{temperature:-50,tint:-10,saturation:10,shadows:-10}},
+  {name:'Warm Film', adj:{temperature:30,saturation:15,grain:0,grainAmount:30,vigAmount:-20}},
+  {name:'Dramatic', adj:{contrast:40,clarity:40,vigAmount:-40,saturation:-10}},
+  {name:'Pastel', adj:{saturation:-30,vibrance:20,highlights:-20,whites:-20,blacks:-20}},
+  {name:'Moody', adj:{shadows:-30,blacks:-20,saturation:-20,temperature:-10,contrast:20}},
+  {name:'Portrait', adj:{clarity:-10,shadows:10,highlights:-10,vibrance:15}},
+];
+
+function buildPresets() {
+  const grid = document.getElementById('presets-grid');
+  grid.innerHTML='';
+  PRESETS.forEach((p,i)=>{
+    const item = document.createElement('div');
+    item.className='preset-item';
+    item.id='preset-'+i;
+    item.innerHTML=`<div class="preset-thumb" style="background:linear-gradient(135deg,#1a1a1f,#2a2a35);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted)">${p.name}</div><div class="preset-name">${p.name}</div>`;
+    item.onclick=()=>applyPreset(p,i);
+    grid.appendChild(item);
+  });
+}
+
+function applyPreset(preset, idx) {
+  const base = defaultAdj();
+  Object.assign(adj, base, preset.adj);
+  syncSliderValues();
+  renderPreview();
+  updateHistogram();
+  addHistory('Preset: '+preset.name);
+  document.querySelectorAll('.preset-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  showToast('Preset: '+preset.name+' applied');
+}
+
+// ============================================================
+// WHITE BALANCE PRESETS
+// ============================================================
+function applyWBPreset(v) {
+  const presets={daylight:{temperature:0,tint:0},cloudy:{temperature:20,tint:5},tungsten:{temperature:-60,tint:5},fluorescent:{temperature:-30,tint:15},flash:{temperature:5,tint:0}};
+  if (presets[v]) {
+    adj.temperature=presets[v].temperature; adj.tint=presets[v].tint;
+    syncSliderValues(); renderPreview(); addHistory('WB: '+v);
+  }
+}
+
+// ============================================================
+// TRANSFORMS
+// ============================================================
+function rotateImage(deg) {
+  adj.rotation = (adj.rotation||0)+deg;
+  // Apply rotation via canvas transform
+  const canvas=document.getElementById('preview-canvas');
+  const temp=document.createElement('canvas');
+  const w=canvas.width,h=canvas.height;
+  if (deg===90||deg===-90) { temp.width=h;temp.height=w; } else { temp.width=w;temp.height=h; }
+  const ctx=temp.getContext('2d');
+  ctx.translate(temp.width/2,temp.height/2);
+  ctx.rotate(deg*Math.PI/180);
+  ctx.drawImage(canvas,-w/2,-h/2);
+  canvas.width=temp.width; canvas.height=temp.height;
+  canvas.getContext('2d').drawImage(temp,0,0);
+  updateNavCanvas(); updateHistogram();
+  addHistory('Rotate '+deg+'°');
+}
+
+function flipImage(axis) {
+  const canvas=document.getElementById('preview-canvas');
+  const temp=document.createElement('canvas');
+  temp.width=canvas.width; temp.height=canvas.height;
+  const ctx=temp.getContext('2d');
+  if (axis==='h') { ctx.translate(canvas.width,0); ctx.scale(-1,1); }
+  else { ctx.translate(0,canvas.height); ctx.scale(1,-1); }
+  ctx.drawImage(canvas,0,0);
+  canvas.getContext('2d').drawImage(temp,0,0);
+  updateNavCanvas(); addHistory('Flip '+axis.toUpperCase());
+}
+
+// ============================================================
+// TOOLS
+// ============================================================
+function setTool(t) {
+  currentTool=t;
+  document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
+  const el=document.getElementById('tool-'+t);
+  if (el) el.classList.add('active');
+}
+
+// ============================================================
+// COMPARE
+// ============================================================
+function toggleCompare() {
+  comparing=!comparing;
+  const btn=document.getElementById('compare-btn');
+  btn.classList.toggle('active',comparing);
+  if (!originalImage) return;
+  const canvas=document.getElementById('preview-canvas');
+  if (!comparing) { renderPreview(); return; }
+  // Show original on left half
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(originalImage,0,0);
+  const origData=ctx.getImageData(0,0,canvas.width/2,canvas.height);
+  renderPreview();
+  ctx.putImageData(origData,0,0);
+  // Draw divider
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(canvas.width/2,0); ctx.lineTo(canvas.width/2,canvas.height); ctx.stroke();
+}
+
+// ============================================================
+// HISTORY
+// ============================================================
+function addHistory(label) {
+  if (!originalImage) return;
+  // Trim forward
+  history = history.slice(0,historyIdx+1);
+  history.push({label, adj: JSON.parse(JSON.stringify(adj))});
+  if (history.length>50) history.shift();
+  historyIdx = history.length-1;
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  const list = document.getElementById('history-list');
+  if (!list) return;
+  list.innerHTML='';
+  history.slice().reverse().forEach((h,ri)=>{
+    const i=history.length-1-ri;
+    const item=document.createElement('div');
+    item.className='history-item'+(i===historyIdx?' current':'');
+    item.innerHTML=`<div class="history-dot"></div><div class="history-name">${h.label}</div>`;
+    item.onclick=()=>jumpHistory(i);
+    list.appendChild(item);
+  });
+}
+
+function jumpHistory(idx) {
+  historyIdx=idx;
+  adj=JSON.parse(JSON.stringify(history[idx].adj));
+  syncSliderValues(); buildHSLSliders(); buildMixerSliders();
+  renderPreview(); updateHistogram(); drawCurve(); renderHistoryList();
+}
+
+// ============================================================
+// RESETS
+// ============================================================
+function resetGroup(group) {
+  const defaults=defaultAdj();
+  (SLIDERS[group]||[]).forEach(s=>{ adj[s.key]=defaults[s.key]; });
+  syncSliderValues(); renderPreview(); updateHistogram(); addHistory('Reset '+group);
+}
+
+function resetHSL() {
+  adj.hslH={}; adj.hslS={}; adj.hslL={};
+  HSL_CHANNELS.forEach(c=>{ adj.hslH[c]=0; adj.hslS[c]=0; adj.hslL[c]=0; });
+  buildHSLSliders(); renderPreview(); addHistory('Reset HSL');
+}
+
+function resetMixer() {
+  const d=defaultAdj();
+  adj.mixer=d.mixer;
+  buildMixerSliders(); renderPreview(); addHistory('Reset Mixer');
+}
+
+function resetAll() {
+  if (!originalImage) return;
+  adj=defaultAdj();
+  syncSliderValues(); buildHSLSliders(); buildMixerSliders();
+  renderPreview(); updateHistogram(); drawCurve();
+  addHistory('Reset All');
+  showToast('All adjustments reset');
+}
+
+// ============================================================
+// ZOOM
+// ============================================================
+function setZoom(z) {
+  zoom=Math.max(0.1,Math.min(8,z));
+  const canvas=document.getElementById('preview-canvas');
+  if (!canvas || !originalImage) return;
+  canvas.style.width=(originalImage.width*zoom)+'px';
+  canvas.style.height=(originalImage.height*zoom)+'px';
+  canvas.style.maxWidth=zoom===1?'100%':'none';
+  canvas.style.maxHeight=zoom===1?'100%':'none';
+  const label=document.getElementById('zoom-label');
+  const disp=document.getElementById('zoom-display');
+  const txt=Math.round(zoom*100)+'%';
+  if(label)label.textContent=txt;
+  if(disp)disp.textContent=txt;
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function openExportModal() {
+  if (!originalImage) { showToast('Load an image first'); return; }
+  document.getElementById('export-modal').classList.add('open');
+}
+function closeExportModal() { document.getElementById('export-modal').classList.remove('open'); }
+
+function doExport() {
+  const format=document.getElementById('export-format').value;
+  const quality=parseInt(document.getElementById('export-quality').value)/100;
+  const name=document.getElementById('export-name').value||'lumina-export';
+  const scale=parseFloat(document.getElementById('export-scale').value);
+  const src=document.getElementById('preview-canvas');
+  const canvas=document.createElement('canvas');
+  canvas.width=src.width*scale; canvas.height=src.height*scale;
+  const ctx = canvas.getContext('2d');
+  // Draw the edited image (without watermark — it's on top of putImageData in src)
+  // Re-render cleanly at export size
+  ctx.drawImage(originalImage, 0, 0, canvas.width, canvas.height);
+  // Apply adjustments to export canvas
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  applyAdjustments(imageData);
+  ctx.putImageData(imageData, 0, 0);
+  // Bake watermark if enabled
+  drawWatermark(ctx, canvas.width, canvas.height);
+
+  const ext={['image/jpeg']:'.jpg',['image/png']:'.png',['image/webp']:'.webp'}[format]||'.jpg';
+  canvas.toBlob(blob=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=name+ext;
+    a.click();
+    closeExportModal();
+    showToast('Image exported!');
+  },format,quality);
+}
+
+// ============================================================
+// KEYBOARD SHORTCUTS PANEL
+// ============================================================
+function openShortcuts() { document.getElementById('shortcuts-overlay').classList.add('open'); }
+function closeShortcuts() { document.getElementById('shortcuts-overlay').classList.remove('open'); }
+
+// ============================================================
+// AUTO ENHANCE — smart scene analysis
+// ============================================================
+function autoEnhance() {
+  if (!originalImage) { showToast('Load an image first'); return; }
+
+  const tmpCanvas = document.createElement('canvas');
+  const scale = Math.min(1, 600 / Math.max(originalImage.width, originalImage.height));
+  tmpCanvas.width = Math.round(originalImage.width * scale);
+  tmpCanvas.height = Math.round(originalImage.height * scale);
+  const tmpCtx = tmpCanvas.getContext('2d');
+  tmpCtx.drawImage(originalImage, 0, 0, tmpCanvas.width, tmpCanvas.height);
+  const data = tmpCtx.getImageData(0, 0, tmpCanvas.width, tmpCanvas.height).data;
+  const W = tmpCanvas.width, H = tmpCanvas.height;
+  const total = W * H;
+
+  // Per-channel histograms
+  const rHist = new Array(256).fill(0);
+  const gHist = new Array(256).fill(0);
+  const bHist = new Array(256).fill(0);
+  const lumHist = new Array(256).fill(0);
+
+  let rSum=0, gSum=0, bSum=0, lumSum=0;
+  let shadowPixels=0, midPixels=0, highPixels=0;
+  let shadowR=0, shadowG=0, shadowB=0;
+  let highR=0, highG=0, highB=0;
+
+  // Saturation tracking
+  let satSum=0;
+
+  for (let i=0; i<data.length; i+=4) {
+    const r=data[i], g=data[i+1], b=data[i+2];
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    const lumI = Math.round(lum);
+    rHist[r]++; gHist[g]++; bHist[b]++;
+    lumHist[lumI]++;
+    rSum+=r; gSum+=g; bSum+=b; lumSum+=lum;
+
+    // Zone tracking
+    if (lum < 64) { shadowPixels++; shadowR+=r; shadowG+=g; shadowB+=b; }
+    else if (lum > 192) { highPixels++; highR+=r; highG+=g; highB+=b; }
+    else midPixels++;
+
+    // Saturation (max-min / max)
+    const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+    satSum += mx>0 ? (mx-mn)/mx : 0;
+  }
+
+  const avgR=rSum/total, avgG=gSum/total, avgB=bSum/total;
+  const avgLum=lumSum/total;
+  const avgSat=satSum/total;
+
+  // ---- Percentile clipping points ----
+  const findPercentile = (hist, pct) => {
+    let cum=0;
+    for (let i=0;i<256;i++) { cum+=hist[i]; if(cum/total >= pct) return i; }
+    return 255;
+  };
+  const lum1   = findPercentile(lumHist, 0.01);  // black point
+  const lum5   = findPercentile(lumHist, 0.05);
+  const lum50  = findPercentile(lumHist, 0.50);  // median
+  const lum95  = findPercentile(lumHist, 0.95);
+  const lum99  = findPercentile(lumHist, 0.99);  // white point
+  const dynRange = lum99 - lum1;
+
+  // ---- Scene type detection ----
+  const shadowRatio = shadowPixels / total;
+  const highRatio   = highPixels   / total;
+  const isUnderexposed  = avgLum < 80  || lum50 < 90;
+  const isOverexposed   = avgLum > 180 || lum50 > 165;
+  const isLowContrast   = dynRange < 120;
+  const isHighContrast  = dynRange > 220;
+  const isDesaturated   = avgSat < 0.12;
+  const isDark          = shadowRatio > 0.45;
+  const isBright        = highRatio   > 0.45;
+  const isBacklit       = shadowRatio > 0.3 && highRatio > 0.25;
+
+  // ---- EXPOSURE ----
+  // Target median lum around 118 for natural look
+  const targetMedian = 118;
+  let exposureAdj = 0;
+  if (isUnderexposed) {
+    exposureAdj = Math.min(2.5, (targetMedian - lum50) / 55);
+  } else if (isOverexposed) {
+    exposureAdj = Math.max(-1.5, (targetMedian - lum50) / 55);
+  } else {
+    exposureAdj = (targetMedian - lum50) / 80; // gentle nudge
+  }
+  exposureAdj = Math.max(-2.5, Math.min(2.5, exposureAdj));
+
+  // ---- CONTRAST ----
+  let contrastAdj = 0;
+  if (isLowContrast) contrastAdj = Math.min(45, (160 - dynRange) * 0.3);
+  else if (isHighContrast) contrastAdj = Math.max(-20, (200 - dynRange) * 0.15);
+  else contrastAdj = 10; // slight boost always looks good
+
+  // ---- HIGHLIGHTS ----
+  // Pull back if highlights are blown, protect if already dim
+  let highlightAdj = 0;
+  if (lum99 > 248) highlightAdj = Math.max(-70, -(lum99 - 235) * 2.5);
+  else if (lum95 < 180) highlightAdj = Math.min(30, (200 - lum95) * 0.4);
+
+  // ---- SHADOWS ----
+  let shadowAdj = 0;
+  if (isDark || isBacklit) shadowAdj = Math.min(65, (80 - lum5) * 0.9);
+  else if (lum5 < 20) shadowAdj = Math.min(35, (30 - lum5) * 1.2);
+
+  // ---- WHITES / BLACKS ----
+  const whitesAdj = lum99 < 230 ? Math.min(30, (235 - lum99) * 0.5) : 0;
+  const blacksAdj = lum1  > 15  ? Math.max(-25, -(lum1 - 8)  * 0.6) : 0;
+
+  // ---- WHITE BALANCE ----
+  // Grey world assumption — how far each channel deviates from neutral
+  const avgAll = (avgR + avgG + avgB) / 3;
+  // Temperature: warm = more red than blue, cool = more blue
+  const rbDiff = avgR - avgB;
+  const tempAdj = Math.max(-50, Math.min(50, -rbDiff * 0.45));
+  // Tint: green cast vs magenta
+  const greenDev = avgG - (avgR + avgB) / 2;
+  const tintAdj = Math.max(-25, Math.min(25, -greenDev * 0.5));
+
+  // ---- VIBRANCE / SATURATION ----
+  let vibranceAdj = 0, satAdj = 0;
+  if (isDesaturated) { vibranceAdj = 35; satAdj = 10; }
+  else if (avgSat > 0.4) { vibranceAdj = 5; satAdj = -5; } // already punchy, just subtle lift
+  else { vibranceAdj = 20; }
+
+  // ---- CLARITY ----
+  // Add clarity for landscapes/low-contrast, reduce for portraits (detect via skin tones)
+  const skinR = shadowPixels > 0 ? shadowR/shadowPixels : 0;
+  const isLikelyPortrait = skinR > 160 && avgSat < 0.25;
+  const clarityAdj = isLikelyPortrait ? -5 : (isLowContrast ? 18 : 8);
+
+  // ---- SHARPNESS ----
+  const sharpAdj = isLikelyPortrait ? 40 : 55;
+
+  // ---- APPLY ----
+  adj.exposure    = +exposureAdj.toFixed(2);
+  adj.contrast    = Math.round(contrastAdj);
+  adj.highlights  = Math.round(highlightAdj);
+  adj.shadows     = Math.round(shadowAdj);
+  adj.whites      = Math.round(whitesAdj);
+  adj.blacks      = Math.round(blacksAdj);
+  adj.temperature = Math.round(tempAdj);
+  adj.tint        = Math.round(tintAdj);
+  adj.vibrance    = Math.round(vibranceAdj);
+  adj.saturation  = Math.round(satAdj);
+  adj.clarity     = Math.round(clarityAdj);
+  adj.sharpness   = sharpAdj;
+
+  syncSliderValues();
+  renderPreview();
+  updateHistogram();
+  addHistory('Auto Enhance');
+
+  const canvas = document.getElementById('preview-canvas');
+  canvas.classList.add('enhancing');
+  setTimeout(() => canvas.classList.remove('enhancing'), 400);
+
+  // Describe what was detected
+  const scenes = [];
+  if (isUnderexposed) scenes.push('underexposed');
+  if (isOverexposed)  scenes.push('overexposed');
+  if (isBacklit)      scenes.push('backlit');
+  if (isLowContrast)  scenes.push('flat');
+  if (isDesaturated)  scenes.push('desaturated');
+  const desc = scenes.length ? scenes.join(', ') : 'balanced';
+  showToast(`✦ Auto enhanced · detected: ${desc}`);
+}
+
+// ============================================================
+// WATERMARK
+// ============================================================
+let watermarkEnabled = false;
+
+function toggleWatermark() {
+  if (!originalImage) { showToast('Load an image first'); return; }
+  watermarkEnabled = !watermarkEnabled;
+  const btn = document.getElementById('watermark-btn');
+  btn.classList.toggle('watermark-on', watermarkEnabled);
+  btn.textContent = watermarkEnabled ? '◈ JD ✓' : '◈ JD';
+  renderPreview();
+  showToast(watermarkEnabled ? 'Watermark added' : 'Watermark removed');
+}
+
+function drawWatermark(ctx, w, h) {
+  if (!watermarkEnabled) return;
+
+  const size   = Math.max(16, Math.round(w * 0.025));
+  const pad    = Math.round(w * 0.018);
+  const pillPadX = size * 0.9;
+  const pillPadY = size * 0.55;
+
+  ctx.save();
+  ctx.font = `700 ${size}px "DM Mono", monospace`;
+  const metrics = ctx.measureText('JD');
+  const textW = metrics.width;
+
+  const pillW = textW + pillPadX * 2;
+  const pillH = size + pillPadY * 2;
+  const pillX = w - pad - pillW;
+  const pillY = h - pad - pillH;
+  const radius = pillH / 2;
+
+  // Rounded pill path helper
+  const pillPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(pillX + radius, pillY);
+    ctx.lineTo(pillX + pillW - radius, pillY);
+    ctx.arcTo(pillX + pillW, pillY, pillX + pillW, pillY + radius, radius);
+    ctx.lineTo(pillX + pillW, pillY + pillH - radius);
+    ctx.arcTo(pillX + pillW, pillY + pillH, pillX + pillW - radius, pillY + pillH, radius);
+    ctx.lineTo(pillX + radius, pillY + pillH);
+    ctx.arcTo(pillX, pillY + pillH, pillX, pillY + pillH - radius, radius);
+    ctx.lineTo(pillX, pillY + radius);
+    ctx.arcTo(pillX, pillY, pillX + radius, pillY, radius);
+    ctx.closePath();
+  };
+
+  // Step 1: draw the photo region through the pill (blurred/lightened = frosted look)
+  // Save the current canvas pixels in that region, darken + blur them
+  ctx.save();
+  pillPath();
+  ctx.clip();
+
+  // Draw a slightly lightened copy of the area to simulate frosted glass
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = 'rgba(255,255,255,1)';
+  ctx.fill();
+
+  // Draw the image blurred behind it (re-draw source image scaled into pill area)
+  ctx.globalAlpha = 0.55;
+  ctx.filter = 'blur(4px) saturate(1.4)';
+  // We draw the original image region, cropped to the pill
+  ctx.drawImage(
+    ctx.canvas,
+    pillX, pillY, pillW, pillH,   // source region on current canvas
+    pillX, pillY, pillW, pillH    // dest same spot
+  );
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Step 2: frosted overlay tint
+  ctx.save();
+  pillPath();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.fill();
+  ctx.restore();
+
+  // Step 3: pill border
+  ctx.save();
+  pillPath();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = Math.max(1, w * 0.001);
+  ctx.stroke();
+  ctx.restore();
+
+  // Step 4: JD text — dark for legibility on light frosted bg
+  ctx.save();
+  ctx.font = `700 ${size}px "DM Mono", monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(15,15,18,0.82)';
+  ctx.shadowColor = 'rgba(255,255,255,0.3)';
+  ctx.shadowBlur = 2;
+  ctx.fillText('JD', pillX + pillPadX, pillY + pillH / 2);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function toggleSection(header) {
+  const body=header.nextElementSibling;
+  const arrow=header.querySelector('.section-arrow');
+  const open=body.classList.toggle('open');
+  arrow.classList.toggle('open',open);
+}
+
+function switchRightTab(el, tab) {
+  document.querySelectorAll('.right-panel .panel-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  ['develop','color','effects','history'].forEach(t=>{
+    const el2 = document.getElementById('right-'+t);
+    if (el2) el2.style.display = t===tab ? '' : 'none';
+  });
+}
+
+function updateImageInfo() {
+  // info panel removed; no-op
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.onload = () => {
+  buildAllSliders();
+  initCurveCanvas();
+  renderHistoryList();
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    const tag = document.activeElement.tagName.toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+    // Always-on shortcuts
+    if (e.key === 'Escape') { closeExportModal(); closeShortcuts(); return; }
+    if ((e.key==='z'||e.key==='Z') && (e.ctrlKey||e.metaKey) && !e.shiftKey) { if(historyIdx>0) jumpHistory(historyIdx-1); return; }
+    if ((e.key==='y'||e.key==='Y') && (e.ctrlKey||e.metaKey)) { if(historyIdx<history.length-1) jumpHistory(historyIdx+1); return; }
+    if ((e.key==='s'||e.key==='S') && (e.ctrlKey||e.metaKey) && e.shiftKey) { openExportModal(); return; }
+    if ((e.key==='o'||e.key==='O') && (e.ctrlKey||e.metaKey)) { e.preventDefault(); document.getElementById('file-input').click(); return; }
+    if ((e.key==='r'||e.key==='R') && (e.ctrlKey||e.metaKey) && e.shiftKey) { resetAll(); return; }
+    if (e.key==='[' && (e.ctrlKey||e.metaKey)) { rotateImage(-90); return; }
+    if (e.key===']' && (e.ctrlKey||e.metaKey)) { rotateImage(90); return; }
+
+    if (typing) return; // don't intercept while user is typing in a field
+
+    if (e.key==='?' || e.key==='/') { openShortcuts(); return; }
+    if (e.key==='='||e.key==='+') { setZoom(zoom*1.25); return; }
+    if (e.key==='-') { setZoom(zoom/1.25); return; }
+    if (e.key==='0') { setZoom(1); return; }
+    if (e.key==='1') { setZoom(1); return; }
+    if (e.key==='c'||e.key==='C') { toggleCompare(); return; }
+    if (e.key==='a'||e.key==='A') { autoEnhance(); return; }
+    if (e.key==='w'||e.key==='W') { toggleWatermark(); return; }
+    if (e.key==='v'||e.key==='V') { setTool('select'); return; }
+    if (e.key==='r'||e.key==='R') { setTool('crop'); return; }
+    if (e.key==='b'||e.key==='B') { setTool('brush'); return; }
+    if (e.key==='ArrowRight') { if(currentIdx < images.length-1) selectImage(currentIdx+1); return; }
+    if (e.key==='ArrowLeft') { if(currentIdx > 0) selectImage(currentIdx-1); return; }
+  });
+
+  // Mouse wheel zoom
+  document.getElementById('canvas-wrap').addEventListener('wheel', e => {
+    if (!originalImage) return;
+    e.preventDefault();
+    setZoom(zoom*(e.deltaY<0?1.1:0.9));
+  }, {passive:false});
+};
+</script>
+</body>
+</html>
